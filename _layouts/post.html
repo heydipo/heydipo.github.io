@@ -288,6 +288,10 @@
       color: #ff9999;
     }
 
+    .riddle-msg.warning {
+      color: var(--azure);
+    }
+
     .riddle-lockout {
       margin-top: 2rem;
       padding: 1.5rem 1.75rem;
@@ -361,7 +365,7 @@
       </div>
 
       <div id="riddleLockout" class="riddle-lockout" style="display: none;" aria-live="polite">
-        <p>Your 13th spell has been cast. The rift is sealed until midnight. Return tomorrow, when fate is ready to reveal your fortune.</p>
+        <p>Your 13th spell has been cast. Return tomorrow, when fate is ready to reveal your fortune.</p>
       </div>
 
       <p class="footer-note" id="riddleFooterNote">This page is shut. It was locked by a spell, and the spell keeps it,
@@ -561,7 +565,7 @@
         } else if (trials === MAX_TRIALS - 1) {
           // Final warning on the 12th failed trial
           msg.textContent = 'One last spell remains before the way closes until midnight.';
-          msg.className = 'riddle-msg error';
+          msg.className = 'riddle-msg warning';
 
           input.classList.add('shake');
           setTimeout(() => input.classList.remove('shake'), 400);
