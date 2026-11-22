@@ -11,8 +11,17 @@ jobs:
     steps:
       - name: Ping Supabase REST API
         run: |
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" "${{ secrets.SUPABASE_URL }}/rest/v1/")
+          RESPONSE=$(curl -s -w "\n%{http_code}" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/timeline?select=id&limit=1")
+          
+          HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
           echo "HTTP status code: $HTTP_STATUS"
+          echo "Response: $BODY"
+
           if [ "$HTTP_STATUS" -ge 400 ] || [ "$HTTP_STATUS" -eq 0 ]; then
             echo "Ping failed with HTTP status code: $HTTP_STATUS"
             exit 1
