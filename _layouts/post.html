@@ -16,6 +16,7 @@
       --azure: #46b4ff;
       --sky: #8ad3ff;
       --cyan: #b5f1ff;
+      --gold: #f5d77f;
       --glass-bg: rgba(135, 206, 235, 0.12);
       --glass-border: rgba(173, 216, 230, 0.3);
       --shadow: 0 8px 32px rgba(0, 40, 80, 0.4);
@@ -162,6 +163,178 @@
     .back-link::before {
       content: "← ";
     }
+
+    /* ── Encrypted content: hidden until unlocked ── */
+    [data-encrypted="true"] {
+      visibility: hidden;
+      height: 0;
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* ── Riddle Gate ── */
+    .riddle-gate {
+      margin-top: 2rem;
+      padding: 2rem 1.75rem;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .riddle-lock {
+      font-size: 2rem;
+      display: block;
+      margin-bottom: 1.25rem;
+    }
+
+    .riddle-hint {
+      font-size: 0.95rem;
+      color: var(--gold);
+      margin-bottom: 1.5rem;
+      line-height: 1.6;
+      font-style: italic;
+    }
+
+    .riddle-form {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .riddle-input {
+      flex: 1;
+      background: rgba(6, 22, 44, 0.6);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: #e8f6ff;
+      font-family: inherit;
+      font-size: 1rem;
+      transition: var(--transition);
+      outline: none;
+    }
+
+    .riddle-input::placeholder {
+      color: rgba(184, 214, 234, 0.45);
+    }
+
+    .riddle-input:focus {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 2px rgba(138, 211, 255, 0.2);
+    }
+
+    .riddle-input.shake {
+      animation: riddleShake 0.4s ease;
+    }
+
+    @keyframes riddleShake {
+
+      0%,
+      100% {
+        transform: translateX(0);
+      }
+
+      20%,
+      60% {
+        transform: translateX(-6px);
+      }
+
+      40%,
+      80% {
+        transform: translateX(6px);
+      }
+    }
+
+    .riddle-btn {
+      background: linear-gradient(120deg, var(--sky), var(--azure));
+      color: #06162c;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 22px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: var(--transition);
+      white-space: nowrap;
+    }
+
+    .riddle-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(70, 180, 255, 0.4);
+    }
+
+    .riddle-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .riddle-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .riddle-msg {
+      margin-top: 1rem;
+      font-size: 0.875rem;
+      color: var(--muted);
+      min-height: 1.25rem;
+    }
+
+    .riddle-msg.error {
+      color: #ff9999;
+    }
+
+    .riddle-lockout {
+      margin-top: 2rem;
+      padding: 1.5rem 1.75rem;
+      background: rgba(245, 215, 127, 0.08);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(245, 215, 127, 0.25);
+      border-radius: 18px;
+      box-shadow: 0 8px 32px rgba(0, 40, 80, 0.4);
+      color: var(--gold);
+      font-size: 0.95rem;
+      line-height: 1.65;
+      font-style: italic;
+      text-align: center;
+      max-width: 520px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .footer-note {
+      margin-top: 2rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      opacity: 0.6;
+      line-height: 1.6;
+      max-width: 520px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .riddle-form {
+        flex-direction: column;
+      }
+
+      .riddle-btn {
+        width: 100%;
+      }
+    }
+
+    /* ── Reduced motion ── */
+    @media (prefers-reduced-motion: reduce) {
+      .riddle-input.shake {
+        animation: none;
+      }
+    }
   </style>
 </head>
 
@@ -172,11 +345,260 @@
       {% if page.author %}
       <p class="subtitle">{{ page.author }}</p>
       {% endif %}
-      <div class="content">
+
+      {% if page.encrypted %}
+      <div id="riddleGate" class="riddle-gate">
+        <span class="riddle-lock" aria-hidden="true">🗝️</span>
+        {% if page.hint %}
+        <p class="riddle-hint">{{ page.hint }}</p>
+        {% endif %}
+        <div class="riddle-form">
+          <input type="text" id="riddleInput" class="riddle-input" placeholder="Whisper the spell" autocomplete="off"
+            autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Whisper the spell" />
+          <button id="riddleBtn" class="riddle-btn">Release</button>
+        </div>
+        <p id="riddleMsg" class="riddle-msg" aria-live="polite"></p>
+      </div>
+
+      <div id="riddleLockout" class="riddle-lockout" style="display: none;" aria-live="polite">
+        <p>Your 13th spell has been cast. The rift is sealed until midnight. Return tomorrow, when fate is ready to reveal your fortune.</p>
+      </div>
+
+      <p class="footer-note" id="riddleFooterNote">This page is shut. It was locked by a spell, and the spell keeps it,
+        until the spell is broken. This page is shut.</p>
+      {% endif %}
+
+      <div class="content" id="postContent" {% if page.encrypted %}data-encrypted="true" aria-hidden="true" {% endif %}>
         {{ content }}
       </div>
     </article>
   </main>
+
+  {% if page.encrypted %}
+  <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
+  <script type="module">
+    import { supabase } from '/assets/js/supabase-client.js';
+
+    // ── Constants — must match Sasmita.html ───────────────────────────────────
+    const PBKDF2_ITERATIONS = 200_000;
+    const SALT_LEN = 16;
+    const IV_LEN = 12;
+    const MAX_TRIALS = 13;
+    const MAX_WRONG_LOGS = 13;
+
+    // ── Slug & storage keys ───────────────────────────────────────────────────
+    const slug = window.location.pathname
+      .replace(/^\/journal\//, '')
+      .replace(/\/$/, '');
+    const SESSION_CONTENT_KEY = `unlocked_post_${slug}`;
+    const SESSION_LOG_COUNT_KEY = `riddle_log_count_${slug}`;
+    const LOCAL_ATTEMPTS_KEY = `spell_trials_${slug}`;
+    const LOCAL_LOCKOUT_KEY = `spell_lockout_${slug}`;
+
+    // ── DOM refs ──────────────────────────────────────────────────────────────
+    const gate = document.getElementById('riddleGate');
+    const lockoutBox = document.getElementById('riddleLockout');
+    const contentDiv = document.getElementById('postContent');
+    const input = document.getElementById('riddleInput');
+    const btn = document.getElementById('riddleBtn');
+    const msg = document.getElementById('riddleMsg');
+
+    // ── Check & handle midnight lockout ───────────────────────────────────────
+    function showLockoutState() {
+      if (gate) gate.style.display = 'none';
+      if (lockoutBox) lockoutBox.style.display = 'block';
+    }
+
+    function checkMidnightLockout() {
+      try {
+        const lockoutUntil = parseInt(localStorage.getItem(LOCAL_LOCKOUT_KEY) || '0', 10);
+        const now = Date.now();
+
+        if (lockoutUntil && now < lockoutUntil) {
+          showLockoutState();
+          return true;
+        }
+
+        // Past midnight: unlock and reset trials
+        if (lockoutUntil && now >= lockoutUntil) {
+          localStorage.removeItem(LOCAL_LOCKOUT_KEY);
+          localStorage.removeItem(LOCAL_ATTEMPTS_KEY);
+        }
+      } catch { /* localStorage unavailable */ }
+      return false;
+    }
+
+    // Check on initial load
+    checkMidnightLockout();
+
+    // ── Read ciphertext from DOM (Jekyll wraps body in <p>) ───────────────────
+    const cipherB64 = contentDiv.textContent.trim();
+
+    // ── Normalize keyword: alphabets and spaces only ─────────────────────────
+    function normalize(str) {
+      return str.replace(/[^a-zA-Z\s]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    // ── Base64 → Uint8Array ───────────────────────────────────────────────────
+    function b64ToBytes(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    // ── Derive AES-GCM key via PBKDF2 ────────────────────────────────────────
+    async function deriveKey(keyword, salt) {
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw',
+        new TextEncoder().encode(keyword),
+        'PBKDF2',
+        false,
+        ['deriveKey']
+      );
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['decrypt']
+      );
+    }
+
+    // ── Attempt AES-GCM decryption ────────────────────────────────────────────
+    async function attemptDecrypt(keyword) {
+      const bytes = b64ToBytes(cipherB64);
+      const salt = bytes.slice(0, SALT_LEN);
+      const iv = bytes.slice(SALT_LEN, SALT_LEN + IV_LEN);
+      const data = bytes.slice(SALT_LEN + IV_LEN);
+      const key = await deriveKey(keyword, salt);
+      const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+      return new TextDecoder().decode(decrypted);
+    }
+
+    // ── Render decrypted markdown into the content div ────────────────────────
+    function renderContent(markdown) {
+      contentDiv.innerHTML = marked.parse(markdown);
+      contentDiv.removeAttribute('data-encrypted');
+      contentDiv.removeAttribute('aria-hidden');
+      gate.style.display = 'none';
+      if (lockoutBox) lockoutBox.style.display = 'none';
+      const note = document.getElementById('riddleFooterNote');
+      if (note) note.style.display = 'none';
+    }
+
+    // ── Supabase logging — non-blocking, capped at MAX_WRONG_LOGS per slug ────
+    function logAttempt(status, rawInput) {
+      if (status === 'wrong') {
+        const count = parseInt(sessionStorage.getItem(SESSION_LOG_COUNT_KEY) || '0', 10);
+        if (count >= MAX_WRONG_LOGS) return;
+        try { sessionStorage.setItem(SESSION_LOG_COUNT_KEY, String(count + 1)); } catch { /* noop */ }
+      }
+      supabase
+        .from('riddle_attempts')
+        .insert({
+          post_slug: slug,
+          entered_input: rawInput.slice(0, 100),
+          status,
+        })
+        .then(({ error }) => {
+          if (error) console.warn('[riddle] Supabase log error:', error);
+        });
+    }
+
+    // ── On load: check session cache first ────────────────────────────────────
+    try {
+      const cached = sessionStorage.getItem(SESSION_CONTENT_KEY);
+      if (cached) {
+        renderContent(cached);
+      }
+    } catch { /* sessionStorage unavailable */ }
+
+    // ── Handle unlock attempt ─────────────────────────────────────────────────
+    async function handleUnlock() {
+      if (checkMidnightLockout()) return;
+
+      const raw = input.value;
+      if (!raw.trim() || btn.disabled) return;
+
+      const keyword = normalize(raw);
+      btn.disabled = true;
+      btn.textContent = 'Unbinding the secrets...';
+      msg.textContent = '';
+      msg.className = 'riddle-msg';
+
+      try {
+        const markdown = await attemptDecrypt(keyword);
+
+        // Cache in sessionStorage & clear trial state on success
+        try { sessionStorage.setItem(SESSION_CONTENT_KEY, markdown); } catch { /* noop */ }
+        try {
+          localStorage.removeItem(LOCAL_ATTEMPTS_KEY);
+          localStorage.removeItem(LOCAL_LOCKOUT_KEY);
+        } catch { /* noop */ }
+
+        logAttempt('unlocked', raw);
+        renderContent(markdown);
+      } catch {
+        // Track trials toward the 13th spell limit
+        let trials = 1;
+        try {
+          trials = parseInt(localStorage.getItem(LOCAL_ATTEMPTS_KEY) || '0', 10) + 1;
+          localStorage.setItem(LOCAL_ATTEMPTS_KEY, String(trials));
+        } catch { /* noop */ }
+
+        logAttempt('wrong', raw);
+
+        if (trials >= MAX_TRIALS) {
+          try {
+            const midnight = new Date();
+            midnight.setHours(24, 0, 0, 0); // Sets to upcoming midnight
+            localStorage.setItem(LOCAL_LOCKOUT_KEY, String(midnight.getTime()));
+          } catch { /* noop */ }
+          showLockoutState();
+        } else if (trials === MAX_TRIALS - 1) {
+          // Final warning on the 12th failed trial
+          msg.textContent = 'One last spell remains before the way closes until midnight.';
+          msg.className = 'riddle-msg error';
+
+          input.classList.add('shake');
+          setTimeout(() => input.classList.remove('shake'), 400);
+
+          // Cooldown before re-enabling
+          setTimeout(() => {
+            btn.disabled = false;
+            btn.textContent = 'Release';
+          }, 1500);
+        } else {
+          msg.textContent = 'Unanswered! This page stays shut.';
+          msg.className = 'riddle-msg error';
+
+          input.classList.add('shake');
+          setTimeout(() => input.classList.remove('shake'), 400);
+
+          // Cooldown before re-enabling
+          setTimeout(() => {
+            btn.disabled = false;
+            btn.textContent = 'Release';
+          }, 1500);
+        }
+      }
+    }
+
+    btn.addEventListener('click', handleUnlock);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !btn.disabled) handleUnlock();
+    });
+    input.addEventListener('input', () => {
+      const filtered = input.value.replace(/[^a-zA-Z\s]/g, '');
+      if (input.value !== filtered) {
+        input.value = filtered;
+      }
+    });
+  </script>
+  {% endif %}
 </body>
 
 </html>

@@ -3,16 +3,9 @@ layout: post
 title: "Chinese-Looking Girl"
 author: "Story of The Day"
 thumbnail: "/assets/journal/chinese-looking-girl.webp"
-published: false
+published: true
+encrypted: "true"
+hint: "Chinese-Indonesian."
 ---
 
-In the midst of chaotic place out of nowhere, I met a Chinese-looking girl-a Chindo. Not really my typical Chindo's face I was familiar with but I like her personality anyway. Very cheerful and good-vibes kind of person. 
-
-She initiated the first move and promptly got my attention.  
-She had a pure heart by nature.
-
-We escalated things. Now we are a good match trying to get to know one another.  
-I figured it out, it was more than a lucky draw, I found a kind-hearted rare soul. Completely wholesome and compassionate.
-
-An unexpectedly sweet dream.
-I woke up with the feeling of excitement, even though it was just a dream, I can vividly remember it.
+rZ6rt5ivHUEx9WajYnDLuUkE8k16BmsOOj9K5tWk15zvWm1NIwadHQ7cp9lO+terMfrR0TfO9a4JAQXnuOak4AUVlh0vInWTAHSM8/p7K+yPCTjwc+9q5x255+sOCVJS497DNh057mv19NX2gW0pDRh2IfLYlZAnE2GP1G13RtUKRyLdbg49/J8dCFRs87SBmO1jyInkiriEFTHy3ChjtodT2cn5Jnp5VrY9BUT6CaY9nKuxgClT0lBuCZlrS4eF6XNaSdEqVEv9OY50mBbI6sWMV9WwLpqCCvSQuX97RE8BlZ54pS8UEqrZhgwTNHf1YncKv93pGYkLYM60Wsg/90/57LvQaSowrpaQIkDYAsx6CKPW6mrxT0CjPv0R5Kkzr6RaYemHGd38Atk/R/GJfrtfzBi7RLEDf4CzZoenuTx1AMiFfVOuuQ4r/AQQZ1SYjun8jnarELbonB/OwhOz2ED8FGuwvmDUDReZhk4+MmFiyDmXzItkSDNeV6JlNF6uTY5ois9jTHX7aYbg8f1U5TNnfU6mQMg7v3gOHY1j77HTw6MRweD99Lw6WO4GeySVfBrakaAfr9MkZgKgV9LyEF0cQah0NTtL9ug/959nkdv1DYX3vqBeUwiZOzVTRukbHHfLCweh0uBLgovWir2RWAvESgJzj71/t/2L+orWCpzP18U9km2z0eHIfhmup1sCwfx92Dnm2uaCa/q/1Yv5qK9RWfwoSabnPSTzZhdW+BF86/I9XJNFcnAwsoECYQ2iitdzdihtU2wYRiDNlwM3XZYz3PfRg94Q+5TP1lXSvaQzBiSkHSBsyqhwQkpaf308TO4tiMMtA9p/zpzAlZkY5qhj1O1RUsJUHR8Xi2y6rCRotBGHgtVQtqlgf9Aqc9bMe3884/QnI5c+tZt//LvIVRv8+zZdF8jyyzs=
