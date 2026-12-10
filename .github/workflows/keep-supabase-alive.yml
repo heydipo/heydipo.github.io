@@ -2,19 +2,23 @@ name: Keep Supabase Alive
 
 on:
   schedule:
-    - cron: '0 0 */3 * *'
+    - cron: '0 0 */2 * *'
   workflow_dispatch:
 
 jobs:
   keep-alive:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase REST API
+      - name: Upsert Supabase heartbeat
         run: |
-          RESPONSE=$(curl -s -w "\n%{http_code}" \
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
             -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
-            "${{ secrets.SUPABASE_URL }}/rest/v1/timeline?select=id&limit=1")
+            -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates" \
+            -d "{\"id\": 1, \"last_ping\": \"${TIMESTAMP}\"}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/heartbeat?on_conflict=id")
           
           HTTP_STATUS=$(echo "$RESPONSE" | tail -n1)
           BODY=$(echo "$RESPONSE" | sed '$d')
@@ -26,18 +30,4 @@ jobs:
             echo "Ping failed with HTTP status code: $HTTP_STATUS"
             exit 1
           fi
-          echo "Supabase is active and responding successfully."
-
-      - name: Ping Supabase Auth API
-        run: |
-          AUTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
-            "${{ secrets.SUPABASE_URL }}/auth/v1/settings")
-
-          echo "Auth HTTP status code: $AUTH_STATUS"
-
-          if [ "$AUTH_STATUS" -ge 400 ] || [ "$AUTH_STATUS" -eq 0 ]; then
-            echo "Auth ping failed with HTTP status code: $AUTH_STATUS"
-            exit 1
-          fi
-          echo "Supabase Auth is active and responding successfully."
+          echo "Supabase heartbeat upserted successfully at $TIMESTAMP."
