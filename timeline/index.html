@@ -776,7 +776,22 @@
   </div>
 
   <script type="module">
-    import { supabase } from '/assets/js/supabase-client.js';
+    import { db, auth, ADMIN_UID } from '/assets/js/firebase-client.js';
+    import {
+      collection,
+      query,
+      orderBy,
+      getDocs,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      doc,
+      serverTimestamp,
+    } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+    import {
+      onAuthStateChanged,
+      signOut,
+    } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 
     const MAX_CHARS = 500;
 
@@ -805,8 +820,22 @@
     let currentUserId = null;
 
     // ── Utilities ─────────────────────────────────────────────────────────────
-    function formatDate(iso) {
-      const d = new Date(iso);
+    function toDate(val) {
+      if (!val) return null;
+      if (typeof val?.toDate === 'function') return val.toDate();
+      if (typeof val?.seconds === 'number') return new Date(val.seconds * 1000);
+      const d = new Date(val);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function toMillis(val) {
+      const d = toDate(val);
+      return d ? d.getTime() : 0;
+    }
+
+    function formatDate(val) {
+      const d = toDate(val);
+      if (!d) return '';
       return d.toLocaleDateString('en-US', {
         year: 'numeric', month: 'short', day: 'numeric',
       }) + ' · ' + d.toLocaleTimeString('en-US', {
@@ -909,17 +938,12 @@
     });
 
     // ── Auth ──────────────────────────────────────────────────────────────────
-    async function initAuth() {
-      const { data: { session } } = await supabase.auth.getSession();
-      applyAuthState(session);
-    }
-
-    function applyAuthState(session) {
-      if (session) {
+    function applyAuthState(user) {
+      if (user && user.uid === ADMIN_UID) {
         isAdmin = true;
-        currentUserId = session.user.id;
+        currentUserId = user.uid;
         adminBar.classList.add('visible');
-        adminEmailEl.textContent = session.user.email;
+        adminEmailEl.textContent = user.email || '';
         composer.classList.add('visible');
         // Show admin controls on already-rendered posts
         document.querySelectorAll('.post-card').forEach(el => {
@@ -943,12 +967,26 @@
       }
     }
 
-    supabase.auth.onAuthStateChange((_event, session) => {
-      applyAuthState(session);
-    });
+    function initAuth() {
+      return new Promise((resolve) => {
+        let resolved = false;
+        onAuthStateChanged(auth, async (user) => {
+          if (user && user.uid !== ADMIN_UID) {
+            await signOut(auth);
+            applyAuthState(null);
+          } else {
+            applyAuthState(user);
+          }
+          if (!resolved) {
+            resolved = true;
+            resolve();
+          }
+        });
+      });
+    }
 
     logoutBtn.addEventListener('click', async () => {
-      await supabase.auth.signOut();
+      await signOut(auth);
     });
 
     // ── Composer ──────────────────────────────────────────────────────────────
@@ -976,19 +1014,24 @@
       publishBtn.textContent = 'Publishing…';
       clearComposerFeedback();
 
-      const { error } = await supabase.from('timeline').insert({
-        content,
-        author_id: currentUserId,
-        show_timestamp: composerShowTimestamp ? composerShowTimestamp.checked : true,
-      });
-
-      publishBtn.textContent = 'Publish';
-      publishBtn.disabled = false;
-
-      if (error) {
+      try {
+        await addDoc(collection(db, 'timeline'), {
+          content,
+          author_id: currentUserId,
+          show_timestamp: composerShowTimestamp ? composerShowTimestamp.checked : true,
+          created_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        });
+      } catch (error) {
+        console.error('Failed to publish post:', error);
+        publishBtn.textContent = 'Publish';
+        publishBtn.disabled = false;
         showComposerFeedback('error', 'The signal was lost. Try again.');
         return;
       }
+
+      publishBtn.textContent = 'Publish';
+      publishBtn.disabled = false;
 
       composerText.value = '';
       if (composerShowTimestamp) {
@@ -1011,12 +1054,16 @@
 
       showPanel('loadingState');
 
-      const { data: posts, error } = await supabase
-        .from('timeline')
-        .select('id, content, created_at, updated_at, show_timestamp')
-        .order('created_at', { ascending: false });
-
-      if (error) {
+      let posts = [];
+      try {
+        const snapshot = await getDocs(
+          query(collection(db, 'timeline'), orderBy('created_at', 'desc'))
+        );
+        posts = snapshot.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => toMillis(b.created_at) - toMillis(a.created_at));
+      } catch (error) {
+        console.error('Failed to load posts:', error);
         errorMsg.textContent = 'The signal couldn\'t reach this dimension. Try again.';
         showPanel('errorState');
         return;
@@ -1161,41 +1208,39 @@
         saveBtn.disabled = true;
         saveBtn.textContent = 'Saving…';
 
-        const { data, error } = await supabase
-          .from('timeline')
-          .update({
+        try {
+          await updateDoc(doc(db, 'timeline', post.id), {
             content: newContent,
             show_timestamp: newShowTimestamp,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', post.id)
-          .select()
-          .single();
-
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'Save';
-
-        if (error) {
+            updated_at: serverTimestamp(),
+          });
+        } catch (error) {
+          console.error('Failed to update post:', error);
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Save';
           alert('Failed to save. Please try again.');
           return;
         }
 
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save';
+
         // Update in-place
-        post.content = data.content;
-        post.updated_at = data.updated_at;
-        post.show_timestamp = data.show_timestamp;
-        contentEl.innerHTML = renderFormattedContent(data.content);
+        post.content = newContent;
+        post.updated_at = new Date();
+        post.show_timestamp = newShowTimestamp;
+        contentEl.innerHTML = renderFormattedContent(newContent);
 
         // Update timestamp display in footer
         let metaEl = footerEl.querySelector('.post-meta');
-        if (data.show_timestamp !== false) {
+        if (newShowTimestamp) {
           card.classList.remove('no-meta');
           if (!metaEl) {
             metaEl = document.createElement('div');
             metaEl.className = 'post-meta';
             footerEl.insertBefore(metaEl, controls);
           }
-          metaEl.textContent = formatDate(data.created_at);
+          metaEl.textContent = formatDate(post.created_at);
         } else {
           card.classList.add('no-meta');
           if (metaEl) {
@@ -1223,12 +1268,10 @@
         confirmDeleteBtn.disabled = true;
         confirmDeleteBtn.textContent = 'Erasing…';
 
-        const { error } = await supabase
-          .from('timeline')
-          .delete()
-          .eq('id', post.id);
-
-        if (error) {
+        try {
+          await deleteDoc(doc(db, 'timeline', post.id));
+        } catch (error) {
+          console.error('Failed to delete post:', error);
           confirmDeleteBtn.disabled = false;
           confirmDeleteBtn.textContent = 'Yes, erase it';
           alert('Erasure failed. Try again.');

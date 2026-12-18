@@ -328,7 +328,21 @@
   <p class="footer-note">Reserved for the Chosen.</p>
 
   <script type="module">
-    import { supabase } from '/assets/js/supabase-client.js';
+    import { db, auth, ADMIN_UID, ADMIN_EMAIL } from '/assets/js/firebase-client.js';
+    import {
+      collection,
+      addDoc,
+      serverTimestamp,
+    } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+    import {
+      sendSignInLinkToEmail,
+      isSignInWithEmailLink,
+      signInWithEmailLink,
+      onAuthStateChanged,
+      signOut,
+    } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
+
+    const EMAIL_FOR_SIGN_IN_KEY = 'gapura_email_for_sign_in';
 
     // ── State helpers ─────────────────────────────────────────────────────────
     function showState(name) {
@@ -337,37 +351,71 @@
       });
     }
 
-    // ── On load: check for error hash or existing session ────────────────────
-    (async () => {
-      const hash = window.location.hash;
+    let isCompletingEmailLink = isSignInWithEmailLink(auth, window.location.href);
 
-      // Supabase magic link error
-      if (hash.includes('error=')) {
+    // ── On load: complete email link sign-in if returning from portal link ────
+    (async () => {
+      if (!isCompletingEmailLink) {
+        return;
+      }
+
+      let email = '';
+      try {
+        email = localStorage.getItem(EMAIL_FOR_SIGN_IN_KEY) || '';
+      } catch { /* localStorage unavailable */ }
+
+      if (!email) {
+        email = (window.prompt('Please provide your email for confirmation') || '').trim();
+      }
+
+      if (!email) {
+        isCompletingEmailLink = false;
         showState('invalid');
         return;
       }
 
-      // Check active session
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
+      try {
+        const cred = await signInWithEmailLink(auth, email, window.location.href);
+        try {
+          localStorage.removeItem(EMAIL_FOR_SIGN_IN_KEY);
+        } catch { /* noop */ }
+        window.history.replaceState(null, '', window.location.pathname);
+
+        if (cred.user.uid !== ADMIN_UID) {
+          await logFailedAttempt(email, 'unauthorized_uid');
+          await signOut(auth);
+          showState('invalid');
+          return;
+        }
+
         showState('authenticated');
         const emailEl = document.getElementById('authUserEmail');
-        if (emailEl) emailEl.textContent = session.user.email;
-        return;
+        if (emailEl) emailEl.textContent = cred.user.email || ADMIN_EMAIL;
+      } catch (err) {
+        console.error('Email link sign-in failed:', err);
+        await logFailedAttempt(email, err?.code || err?.message || 'invalid_email_link');
+        showState('invalid');
+      } finally {
+        isCompletingEmailLink = false;
       }
-
-      showState('form');
     })();
 
     // ── Auth state listener ───────────────────────────────────────────────────
-    supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session) {
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        if (user.uid !== ADMIN_UID) {
+          await signOut(auth);
+          showState('form');
+          return;
+        }
         showState('authenticated');
         const emailEl = document.getElementById('authUserEmail');
-        if (emailEl) emailEl.textContent = session.user.email;
-      }
-      if (event === 'SIGNED_OUT') {
-        showState('form');
+        if (emailEl) emailEl.textContent = user.email || ADMIN_EMAIL;
+      } else if (!isCompletingEmailLink) {
+        const activeAuth = document.querySelector('[data-state="authenticated"].active');
+        if (activeAuth) {
+          showState('form');
+        }
       }
     });
 
@@ -455,16 +503,14 @@
         const device = getDeviceInfo();
         const browser = getBrowserName();
 
-        const { error } = await supabase.from('login_attempts').insert({
+        await addDoc(collection(db, 'login_attempts'), {
           entered_input: rawInput.slice(0, 255),
           status: statusReason,
           browser: browser,
           attempt_count: attemptCount,
           device: device,
+          created_at: serverTimestamp(),
         });
-        if (error) {
-          console.error('Failed to log attempt:', error);
-        }
       } catch (err) {
         console.error('Failed to log attempt:', err);
       }
@@ -493,26 +539,35 @@
       submitBtn.disabled = true;
       submitBtn.textContent = 'Entering…';
 
-      const { error } = await supabase.auth.signInWithOtp({
-        email: rawInput,
-        options: {
-          emailRedirectTo: 'https://heydipo.github.io/timeline/',
-          shouldCreateUser: false,
-        },
-      });
-
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Enter Universe';
-
-      if (error) {
-        await logFailedAttempt(rawInput, error.message);
-        // Supabase returns an error if the user doesn't exist (sign-ups disabled)
-        // Show generic message to avoid revealing whether email is registered
-        setFeedback('error', 'Your identity does not belong to this realm.');
+      // Protect Firebase Spark 5-email/day limit: never send link for non-admin emails
+      if (rawInput.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+        await logFailedAttempt(rawInput, 'unauthorized_email');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Enter Universe';
+        showState('sent');
         return;
       }
 
-      showState('sent');
+      const actionCodeSettings = {
+        url: `${window.location.origin}/gapura/`,
+        handleCodeInApp: true,
+      };
+
+      try {
+        await sendSignInLinkToEmail(auth, rawInput, actionCodeSettings);
+        try {
+          localStorage.setItem(EMAIL_FOR_SIGN_IN_KEY, rawInput);
+        } catch { /* localStorage unavailable */ }
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Enter Universe';
+        showState('sent');
+      } catch (error) {
+        console.error('Failed to send sign-in link:', error);
+        await logFailedAttempt(rawInput, error?.code || error?.message || 'send_link_failed');
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Enter Universe';
+        setFeedback('error', 'Your identity does not belong to this realm.');
+      }
     });
 
     // Clear validation styling on input
@@ -530,7 +585,7 @@
 
     // ── Logout ───────────────────────────────────────────────────────────────
     document.getElementById('logoutBtn').addEventListener('click', async () => {
-      await supabase.auth.signOut();
+      await signOut(auth);
     });
   </script>
 </body>

@@ -389,7 +389,8 @@
   {% if page.encrypted %}
   <script src="https://cdn.jsdelivr.net/npm/marked@9/marked.min.js"></script>
   <script type="module">
-    import { supabase } from '/assets/js/supabase-client.js';
+    import { db } from '/assets/js/firebase-client.js';
+    import { collection, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
     // ── Constants — must match Sasmita.html ───────────────────────────────────
     const PBKDF2_ITERATIONS = 200_000;
@@ -501,23 +502,21 @@
       if (note) note.style.display = 'none';
     }
 
-    // ── Supabase logging — non-blocking, capped at MAX_WRONG_LOGS per slug ────
+    // ── Firestore logging — non-blocking, capped at MAX_WRONG_LOGS per slug ───
     function logAttempt(status, rawInput) {
       if (status === 'wrong') {
         const count = parseInt(sessionStorage.getItem(SESSION_LOG_COUNT_KEY) || '0', 10);
         if (count >= MAX_WRONG_LOGS) return;
         try { sessionStorage.setItem(SESSION_LOG_COUNT_KEY, String(count + 1)); } catch { /* noop */ }
       }
-      supabase
-        .from('riddle_attempts')
-        .insert({
-          post_slug: slug,
-          entered_input: rawInput.slice(0, 100),
-          status,
-        })
-        .then(({ error }) => {
-          if (error) console.warn('[riddle] Supabase log error:', error);
-        });
+      addDoc(collection(db, 'riddle_attempts'), {
+        post_slug: slug,
+        entered_input: rawInput.slice(0, 100),
+        status,
+        created_at: serverTimestamp(),
+      }).catch((error) => {
+        console.warn('[riddle] Firestore log error:', error);
+      });
     }
 
     // ── On load: check session cache first ────────────────────────────────────
